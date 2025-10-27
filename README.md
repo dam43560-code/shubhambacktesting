@@ -1,14 +1,23 @@
 # Backtester
 
-A Python backtesting framework with robust data management capabilities.
+A comprehensive Python backtesting framework with robust data management and event-driven execution engine.
 
 ## Features
 
-- **Data Management**: Fetch and cache market data from yfinance
+### Data Management
+- **Data Fetching**: Fetch and cache market data from yfinance
 - **Multiple Intervals**: Support for daily, hourly, 15-minute, and other timeframes
 - **Smart Caching**: Automatic caching with TTL-based validation
 - **Data Cleaning**: Automatic handling of duplicates, gaps, and missing data
 - **Flexible API**: Multiple ways to specify time ranges (start/end, lookback, period)
+
+### Backtesting Engine
+- **Event-Driven Architecture**: Market data events, signals, orders, and fills
+- **Multi-Strategy Support**: Run multiple strategies simultaneously
+- **Portfolio Management**: Shared or isolated portfolio modes
+- **Realistic Execution**: Configurable slippage, latency, and partial fills
+- **Transaction Costs**: Per-trade fees and percentage-based commissions
+- **Comprehensive Results**: Trade logs, equity curves, P&L tracking
 
 ## Installation
 
@@ -295,21 +304,164 @@ plt.ylabel('Price')
 plt.show()
 ```
 
+## Backtesting Engine
+
+### Quick Start
+
+```python
+from backtester.data import DataManager
+from backtester.engine import BacktestEngine, EngineConfig
+from backtester.strategy import BaseStrategy
+
+# Fetch data
+dm = DataManager()
+data = dm.get_data("GC=F", start="2023-01-01", end="2023-12-31")
+
+# Configure engine with realistic costs
+config = EngineConfig(
+    initial_capital=100000,
+    commission_pct=0.001,      # 0.1% commission
+    per_trade_fee=2.0,          # $2 per trade
+    fixed_slippage_pct=0.0005   # 0.05% slippage
+)
+
+# Create and run backtest
+engine = BacktestEngine(config)
+engine.register_strategy("my_strategy", MyStrategy("my_strategy"))
+results = engine.run(data, symbols=["GC=F"])
+
+# View results
+print(results['summary'])
+print(results['trades'])
+print(results['equity_curve'])
+```
+
+### Multi-Strategy Backtesting
+
+#### Shared Portfolio Mode
+Multiple strategies trading from one account:
+
+```python
+config = EngineConfig(
+    initial_capital=100000,
+    portfolio_mode="shared"
+)
+
+engine = BacktestEngine(config)
+engine.register_strategy("strategy1", Strategy1("strategy1"))
+engine.register_strategy("strategy2", Strategy2("strategy2"))
+
+results = engine.run(data, symbols=["GC=F"])
+```
+
+#### Isolated Portfolio Mode
+Each strategy with its own capital:
+
+```python
+config = EngineConfig(
+    initial_capital=100000,
+    portfolio_mode="isolated",
+    strategy_allocations={
+        "strategy1": 40000,
+        "strategy2": 40000,
+        "strategy3": 20000
+    }
+)
+
+engine = BacktestEngine(config)
+# Register strategies...
+results = engine.run(data, symbols=["GC=F"])
+```
+
+### Creating a Strategy
+
+```python
+from backtester.strategy import BaseStrategy
+from backtester.engine.events import MarketDataEvent, SignalEvent, OrderEvent
+import uuid
+
+class SimpleStrategy(BaseStrategy):
+    def __init__(self, strategy_id: str):
+        super().__init__(strategy_id)
+        self.position = 0
+    
+    def on_market_data(self, event: MarketDataEvent):
+        # Generate trading signal
+        if self.should_buy(event):
+            return SignalEvent(
+                timestamp=event.timestamp,
+                strategy_id=self.strategy_id,
+                symbol=event.symbol,
+                signal_type="BUY",
+                strength=1.0
+            )
+        return None
+    
+    def on_signal(self, event: SignalEvent):
+        # Convert signal to order
+        if event.signal_type == "BUY":
+            return OrderEvent(
+                timestamp=event.timestamp,
+                order_id=str(uuid.uuid4()),
+                strategy_id=self.strategy_id,
+                symbol=event.symbol,
+                order_type="market",
+                side="buy",
+                quantity=10
+            )
+        return None
+    
+    def on_fill(self, event: FillEvent):
+        # Update position
+        if event.side == "buy":
+            self.position += event.quantity
+        else:
+            self.position -= event.quantity
+```
+
+### Running Examples
+
+```bash
+# Run comprehensive demo
+python examples/backtest_demo.py
+
+# View sample strategies
+python examples/sample_strategies.py
+```
+
+For detailed engine documentation, see [`backtester/engine/README.md`](backtester/engine/README.md).
+
 ## Architecture
 
 ```
 backtester/
 ├── __init__.py
-└── data/
+├── data/
+│   ├── __init__.py
+│   └── data_manager.py       # Data fetching and caching
+├── engine/
+│   ├── __init__.py
+│   ├── engine.py             # Main backtest engine
+│   ├── events.py             # Event system
+│   ├── order.py              # Order management
+│   ├── portfolio.py          # Portfolio tracking
+│   ├── cost_model.py         # Transaction costs
+│   ├── fill_model.py         # Order execution simulation
+│   ├── config.py             # Engine configuration
+│   └── README.md             # Detailed engine docs
+└── strategy/
     ├── __init__.py
-    └── data_manager.py    # Main DataManager class
+    └── base_strategy.py      # Strategy interface
 
 tests/
 ├── __init__.py
-└── test_data_manager.py   # Comprehensive test suite
+├── test_data_manager.py      # Data module tests
+└── test_engine.py            # Engine tests
 
 examples/
-└── fetch_gold_data.py     # Example usage script
+├── fetch_gold_data.py        # Data fetching examples
+├── backtest_demo.py          # Comprehensive engine demo
+└── sample_strategies.py      # Example strategies
 ```
 
 ## Error Handling
