@@ -1,0 +1,58 @@
+# Example configuration file for backtest engine
+
+# Data Configuration
+data:
+  source: yahoo
+  symbols:
+    - AAPL
+    - MSFT
+    - GOOGL
+  start_date: "2022-01-01"
+  end_date: "2023-12-31"
+  # Or use period instead of dates
+  # period: "1y"
+
+# Strategy Configuration
+strategy:
+  name: "MA_Crossover"
+  type: "MovingAverageCrossoverStrategy"
+  parameters:
+    short_window: 20
+    long_window: 50
+
+# Alternative strategy examples (uncomment to use):
+# strategy:
+#   name: "Mean_Reversion"
+#   type: "MeanReversionStrategy"
+#   parameters:
+#     window: 20
+#     num_std: 2.0
+
+# strategy:
+#   name: "RSI_Strategy"
+#   type: "RSIStrategy"
+#   parameters:
+#     period: 14
+#     oversold: 30
+#     overbought: 70
+
+# Risk Management & Engine Configuration
+engine:
+  initial_capital: 100000.0
+  commission: 0.001  # 0.1% per trade
+  slippage: 0.0005   # 0.05% slippage
+  risk_per_trade: 0.02  # 2% risk per trade
+  max_positions: 1
+
+# Output Configuration
+output:
+  directory: "output"
+  save_plots: true
+  export_trades: true
+  export_metrics: true
+  show_plots: false
+
+# Logging Configuration
+logging:
+  level: INFO  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  file: "backtest.log"
